@@ -214,6 +214,22 @@ Takes quantities of lots out of a cold room, in one transaction.
 - `201` -> summary: `room_id`, `lines[]` with `lot_id`, `product_id`, `quantity_kg`.
 - Business errors are `422 VALIDATION_ERROR`, e.g. `Lot #5 has 20.000 kg in cold room #1, 50.000 kg requested`.
 
+## Billing rates (price per kg per day)
+
+Permission: `config.manage`. A rate belongs to a product. A farmer-specific rate overrides the product default for that farmer.
+
+### PUT /billing/rates
+```json
+{ "product_id": 3, "farmer_id": null, "rate_per_kg_per_day": 2, "currency": "TND" }
+```
+- `farmer_id` is optional: leave it out (or `null`) for the product default; set it for a farmer discount.
+- Adds a new rate, effective now. Old rates are kept, so past invoices keep the rate that applied on their day.
+- `200` -> the new rate. `currency` is optional (default `TND`). Up to 3 decimals.
+- `422` if the product or farmer does not exist.
+
+### GET /billing/rates?product_id=3[&farmer_id=1]
+Returns the rate in force now for that product (or that product and farmer). `404` if none is set.
+
 ## Not available yet (planned)
 Users management, inventory views, transfers, exits, invoices.
 Each will be added here before implementation.
