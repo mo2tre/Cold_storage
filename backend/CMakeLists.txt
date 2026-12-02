@@ -6,12 +6,35 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Drogon CONFIG REQUIRED)
+find_package(OpenSSL REQUIRED)
 
 add_executable(cold_storage_backend
     main.cpp
+    controllers/HealthController.cpp
+    controllers/FarmerController.cpp
+    controllers/AuthController.cpp
+    controllers/ProductController.cpp
+    controllers/ColdRoomController.cpp
+    services/FarmerService.cpp
+    services/AuthService.cpp
+    services/ProductService.cpp
+    services/ColdRoomService.cpp
+    repositories/FarmerRepository.cpp
+    repositories/AuthRepository.cpp
+    repositories/ProductRepository.cpp
+    repositories/ColdRoomRepository.cpp
+    dto/FarmerDto.cpp
+    dto/AuthDto.cpp
+    dto/ProductDto.cpp
+    dto/ColdRoomDto.cpp
+    utils/Crypto.cpp
+    utils/PasswordPrompt.cpp
 )
 
-target_link_libraries(cold_storage_backend PRIVATE Drogon::Drogon)
+# Allow includes like "utils/ApiResponse.h" and "controllers/..."
+target_include_directories(cold_storage_backend PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+target_link_libraries(cold_storage_backend PRIVATE Drogon::Drogon OpenSSL::Crypto)
 
 # Copy the example config next to the executable for convenience
 add_custom_command(TARGET cold_storage_backend POST_BUILD
