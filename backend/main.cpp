@@ -5,6 +5,7 @@
 
 #include "controllers/AuthController.h"
 #include "controllers/ColdRoomController.h"
+#include "controllers/EntryController.h"
 #include "controllers/FarmerController.h"
 #include "controllers/HealthController.h"
 #include "controllers/ProductController.h"
@@ -51,6 +52,7 @@ int main(int argc, char* argv[])
     controllers::registerFarmerRoutes();
     controllers::registerProductRoutes();
     controllers::registerColdRoomRoutes();
+    controllers::registerEntryRoutes();
 
     drogon::app().loadConfigFile(configPath);
     drogon::app().run();

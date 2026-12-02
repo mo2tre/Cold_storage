@@ -15,18 +15,22 @@ add_executable(cold_storage_backend
     controllers/AuthController.cpp
     controllers/ProductController.cpp
     controllers/ColdRoomController.cpp
+    controllers/EntryController.cpp
     services/FarmerService.cpp
     services/AuthService.cpp
     services/ProductService.cpp
     services/ColdRoomService.cpp
+    services/EntryService.cpp
     repositories/FarmerRepository.cpp
     repositories/AuthRepository.cpp
     repositories/ProductRepository.cpp
     repositories/ColdRoomRepository.cpp
+    repositories/EntryRepository.cpp
     dto/FarmerDto.cpp
     dto/AuthDto.cpp
     dto/ProductDto.cpp
     dto/ColdRoomDto.cpp
+    dto/EntryDto.cpp
     utils/Crypto.cpp
     utils/PasswordPrompt.cpp
 )

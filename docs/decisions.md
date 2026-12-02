@@ -14,5 +14,10 @@
 | 9 | Sessions: opaque random 256-bit bearer tokens; only the SHA-256 hash is stored in `sessions`; 8-hour expiry; logout revokes | Supports expiry and logout (plan, section 13) without a JWT library. |
 | 10 | The first Administrator is created with `cold_storage_backend.exe --hash-password` + one SQL `INSERT` (see `database/README.md`) | No default/seeded password exists anywhere in the repository. |
 
+| 11 | Receiving is one database transaction; COMMIT/ROLLBACK are sent as explicit SQL | Keeps the all-or-nothing rule visible in the code and independent of object-lifetime behaviour. |
+| 12 | Room capacity: rooms locked (`FOR UPDATE`) in ascending id order, then existing allocations read with a locking read | Two receivings into the same room cannot overfill it, and locks are always taken in the same order (no deadlock between them). |
+| 13 | `stock_movements` is append-only (triggers block UPDATE and DELETE) | Traceability (plan section 5): corrections are new movements, not edits. |
+| 14 | Entry reference `BE-YYYY-NNNNNN` is built from the entry id after insert, in the same transaction | No separate counter table; unique and monotonic. |
+
 Open points from the plan still to confirm: billing rate/currency/rounding, partial-payment policy, quarantine
 room vs. marked zone, full list of roles/permissions.
