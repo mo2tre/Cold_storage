@@ -182,6 +182,54 @@ capacity is checked against what is already stored, under a row lock.
 ### GET /entries (paginated, newest first) and GET /entries/{id}
 `GET /entries/{id}` also returns `lines[]` with each product, its net weight and where it was stored (`allocations`).
 
+## Transfers (moving stock between cold rooms)
+
+Permission: `transfers.write`.
+
+### POST /transfers
+```json
+{ "from_room_id": 1, "to_room_id": 2,
+  "lines": [ { "lot_id": 5, "quantity_kg": 100.5 } ] }
+```
+Moves part or all of an existing lot from one room to another, in one transaction.
+- The lot must be stored in `from_room_id` with at least that quantity.
+- The destination room must be active, must allow the lot's product, and must have enough free capacity.
+- `201` -> summary: `from_room_id`, `to_room_id`, `lines[]` with `lot_id`, `product_id`, `quantity_kg`.
+- Business errors are `422 VALIDATION_ERROR`, e.g. `Lot #5 has 50.000 kg in cold room #1, 100.500 kg requested`.
+
+Each move writes a `transfer_out` and a `transfer_in` row in the stock movement ledger.
+The lot id is listed in `stock_lots` (no endpoint for it yet).
+
+## Exits (goods leaving a cold room)
+
+Permission: `exits.write`.
+
+### POST /exits
+```json
+{ "room_id": 1, "lines": [ { "lot_id": 5, "quantity_kg": 50 } ] }
+```
+Takes quantities of lots out of a cold room, in one transaction.
+- The lot must be stored in `room_id` with at least that quantity.
+- The lot's `remaining_kg` goes down by the same amount. Each line writes an `exit` movement.
+- `201` -> summary: `room_id`, `lines[]` with `lot_id`, `product_id`, `quantity_kg`.
+- Business errors are `422 VALIDATION_ERROR`, e.g. `Lot #5 has 20.000 kg in cold room #1, 50.000 kg requested`.
+
+## Billing rates (price per kg per day)
+
+Permission: `config.manage`. A rate belongs to a product. A farmer-specific rate overrides the product default for that farmer.
+
+### PUT /billing/rates
+```json
+{ "product_id": 3, "farmer_id": null, "rate_per_kg_per_day": 2, "currency": "TND" }
+```
+- `farmer_id` is optional: leave it out (or `null`) for the product default; set it for a farmer discount.
+- Adds a new rate, effective now. Old rates are kept, so past invoices keep the rate that applied on their day.
+- `200` -> the new rate. `currency` is optional (default `TND`). Up to 3 decimals.
+- `422` if the product or farmer does not exist.
+
+### GET /billing/rates?product_id=3[&farmer_id=1]
+Returns the rate in force now for that product (or that product and farmer). `404` if none is set.
+
 ## Not available yet (planned)
 Users management, inventory views, transfers, exits, invoices.
 Each will be added here before implementation.
