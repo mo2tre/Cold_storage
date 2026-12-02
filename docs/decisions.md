@@ -18,6 +18,7 @@
 | 12 | Room capacity: rooms locked (`FOR UPDATE`) in ascending id order, then existing allocations read with a locking read | Two receivings into the same room cannot overfill it, and locks are always taken in the same order (no deadlock between them). |
 | 13 | `stock_movements` is append-only (triggers block UPDATE and DELETE) | Traceability (plan section 5): corrections are new movements, not edits. |
 | 14 | Entry reference `BE-YYYY-NNNNNN` is built from the entry id after insert, in the same transaction | No separate counter table; unique and monotonic. |
+| 15 | Transfers have no header table yet: each move is a `transfer_out` and a `transfer_in` movement pair | Simple for now. Add a `transfers` table with a reference when reports or invoices need to group moves. |
 
 Open points from the plan still to confirm: billing rate/currency/rounding, partial-payment policy, quarantine
 room vs. marked zone, full list of roles/permissions.

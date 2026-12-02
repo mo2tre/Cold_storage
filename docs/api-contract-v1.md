@@ -182,6 +182,24 @@ capacity is checked against what is already stored, under a row lock.
 ### GET /entries (paginated, newest first) and GET /entries/{id}
 `GET /entries/{id}` also returns `lines[]` with each product, its net weight and where it was stored (`allocations`).
 
+## Transfers (moving stock between cold rooms)
+
+Permission: `transfers.write`.
+
+### POST /transfers
+```json
+{ "from_room_id": 1, "to_room_id": 2,
+  "lines": [ { "lot_id": 5, "quantity_kg": 100.5 } ] }
+```
+Moves part or all of an existing lot from one room to another, in one transaction.
+- The lot must be stored in `from_room_id` with at least that quantity.
+- The destination room must be active, must allow the lot's product, and must have enough free capacity.
+- `201` -> summary: `from_room_id`, `to_room_id`, `lines[]` with `lot_id`, `product_id`, `quantity_kg`.
+- Business errors are `422 VALIDATION_ERROR`, e.g. `Lot #5 has 50.000 kg in cold room #1, 100.500 kg requested`.
+
+Each move writes a `transfer_out` and a `transfer_in` row in the stock movement ledger.
+The lot id is listed in `stock_lots` (no endpoint for it yet).
+
 ## Not available yet (planned)
 Users management, inventory views, transfers, exits, invoices.
 Each will be added here before implementation.
