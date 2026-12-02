@@ -154,6 +154,34 @@ Permissions: `rooms.read` (GET), `rooms.write` (POST, PATCH, PUT compatibility).
 - `PUT /cold-rooms/{id}/products` with `{ "product_ids": [1, 2] }` replaces the whole set. `422` if an id is not an existing product (nothing changes). An empty array clears it.
 - Occupancy (`/cold-rooms/{id}/occupancy`) comes with the entries/stock milestone.
 
+## Entries (receiving / bon d'entrée)
+
+Permissions: `entries.write` (POST), `inventory.read` (GET).
+
+One entry = one farmer + several product lines. Each line has a net weight (kg, up to 3 decimals) that is split
+across one or more compatible cold rooms. The allocations of a line must add up exactly to `net_weight_kg`.
+The whole entry is saved in one transaction: if any part fails, nothing is saved.
+
+### POST /entries
+```json
+{ "farmer_id": 1, "notes": "optional",
+  "lines": [
+    { "product_id": 1, "net_weight_kg": 300.5,
+      "allocations": [ { "room_id": 1, "quantity_kg": 200 }, { "room_id": 2, "quantity_kg": 100.5 } ] }
+  ] }
+```
+`201` -> the entry: `id`, `reference` (`BE-2026-000001`), `entry_at` (UTC, set by the server, never sent by the client),
+`farmer`, `status`, `notes`, `lines[]` with `allocations[]`.
+
+Business errors are `422 VALIDATION_ERROR` with a message such as:
+- `Farmer is inactive`, `Product #3 is not allowed in cold room #2`, `Cold room #2 has 50.000 kg free, 100.500 kg requested`.
+
+Rules: a room may appear only once per line; the farmer, products and rooms must exist and be active; the room
+capacity is checked against what is already stored, under a row lock.
+
+### GET /entries (paginated, newest first) and GET /entries/{id}
+`GET /entries/{id}` also returns `lines[]` with each product, its net weight and where it was stored (`allocations`).
+
 ## Not available yet (planned)
-Users management, entries, inventory, transfers, exits, invoices.
+Users management, inventory views, transfers, exits, invoices.
 Each will be added here before implementation.
