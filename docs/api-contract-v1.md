@@ -200,6 +200,20 @@ Moves part or all of an existing lot from one room to another, in one transactio
 Each move writes a `transfer_out` and a `transfer_in` row in the stock movement ledger.
 The lot id is listed in `stock_lots` (no endpoint for it yet).
 
+## Exits (goods leaving a cold room)
+
+Permission: `exits.write`.
+
+### POST /exits
+```json
+{ "room_id": 1, "lines": [ { "lot_id": 5, "quantity_kg": 50 } ] }
+```
+Takes quantities of lots out of a cold room, in one transaction.
+- The lot must be stored in `room_id` with at least that quantity.
+- The lot's `remaining_kg` goes down by the same amount. Each line writes an `exit` movement.
+- `201` -> summary: `room_id`, `lines[]` with `lot_id`, `product_id`, `quantity_kg`.
+- Business errors are `422 VALIDATION_ERROR`, e.g. `Lot #5 has 20.000 kg in cold room #1, 50.000 kg requested`.
+
 ## Not available yet (planned)
 Users management, inventory views, transfers, exits, invoices.
 Each will be added here before implementation.
