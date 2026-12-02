@@ -181,6 +181,7 @@ void EntryRepository::findById(uint64_t id, std::function<void(std::optional<Jso
                             {
                                 Json::Value j;
                                 j["product_id"] = static_cast<Json::UInt64>(ln["product_id"].as<uint64_t>());
+                                j["lot_id"] = static_cast<Json::UInt64>(ln["lot_id"].as<uint64_t>());
                                 j["product_name"] = ln["product_name"].as<std::string>();
                                 j["net_weight_kg"] = decimalOrNull(ln, "net_weight_kg");
                                 const uint64_t lotId = ln["lot_id"].as<uint64_t>();
