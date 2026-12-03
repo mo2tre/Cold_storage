@@ -29,5 +29,7 @@ class OperationsService
     static void getCase(uint64_t caseId, ResponseCb cb);
     // POST /damaged-stock-cases/{id}/disposition
     static void disposition(uint64_t caseId, const drogon::HttpRequestPtr& req, uint64_t userId, ResponseCb cb);
+    // PUT /cold-rooms/{id}/quarantine  body: {"is_quarantine": true|false}
+    static void setQuarantine(uint64_t roomId, const drogon::HttpRequestPtr& req, ResponseCb cb);
 };
 }  // namespace services

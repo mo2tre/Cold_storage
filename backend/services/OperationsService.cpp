@@ -178,4 +178,17 @@ void OperationsService::disposition(uint64_t caseId, const drogon::HttpRequestPt
         caseId, in, userId, [cb](Json::Value data) { cb(api::created(data, "Case closed: goods released")); },
         opsErrorHandler(cb, ""));
 }
+
+void OperationsService::setQuarantine(uint64_t roomId, const drogon::HttpRequestPtr& req, ResponseCb cb)
+{
+    auto body = req->getJsonObject();
+    if (!body || !body->isObject() || !body->isMember("is_quarantine") || !(*body)["is_quarantine"].isBool())
+    {
+        cb(api::badRequest("Body must be {\"is_quarantine\": true or false}"));
+        return;
+    }
+    repositories::OperationsRepository::setQuarantine(
+        roomId, (*body)["is_quarantine"].asBool(),
+        [cb](Json::Value data) { cb(api::ok(data, "Quarantine status updated")); }, opsErrorHandler(cb, ""));
+}
 }  // namespace services

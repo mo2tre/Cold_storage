@@ -37,5 +37,8 @@ class OperationsRepository
     // Releases the whole case through the normal exit (full payment, invoice, closes the case).
     static void disposition(uint64_t caseId, const dto::DispositionInput& in, uint64_t userId,
                             std::function<void(Json::Value)> onOk, ErrorCb onErr);
+    // Marks or unmarks a room as quarantine. Refused while the room still holds stock.
+    static void setQuarantine(uint64_t roomId, bool isQuarantine, std::function<void(Json::Value)> onOk,
+                              ErrorCb onErr);
 };
 }  // namespace repositories

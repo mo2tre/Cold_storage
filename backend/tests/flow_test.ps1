@@ -27,7 +27,7 @@ Check "login" ($null -ne $login.data.token)
 
 $farmer  = (Invoke-RestMethod -Uri "$base/farmers?page_size=100" -Headers $h).data.items | Where-Object { $_.is_active } | Select-Object -First 1
 $product = (Invoke-RestMethod -Uri "$base/products?page_size=100" -Headers $h).data.items | Where-Object { $_.is_active } | Select-Object -First 1
-$rooms   = @((Invoke-RestMethod -Uri "$base/cold-rooms?page_size=100" -Headers $h).data.items | Where-Object { $_.is_active } | Select-Object -First 2)
+$rooms   = @((Invoke-RestMethod -Uri "$base/cold-rooms?page_size=100" -Headers $h).data.items | Where-Object { $_.is_active -and -not $_.is_quarantine } | Select-Object -First 2)
 if (-not $farmer -or -not $product -or $rooms.Count -lt 2)
 {
     Write-Host "Need 1 active farmer, 1 active product and 2 active cold rooms." -ForegroundColor Red

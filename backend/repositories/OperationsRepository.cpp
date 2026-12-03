@@ -332,6 +332,8 @@ void OperationsRepository::openCase(const dto::DamagedCaseInput& in, uint64_t us
 
     db->newTransactionAsync([st, onOk, onErr](const Tx& t) {
         const ErrorCb fail = [t, onErr](const RepoError& e) {
+            // Never leave the quarantine-intake flag on for this pooled connection (see V008).
+            t->execSqlAsync("SET @allow_quarantine_intake = NULL", [](const Result&) {}, [](const DrogonDbException&) {});
             t->execSqlAsync("ROLLBACK", [](const Result&) {}, [](const DrogonDbException&) {});
             onErr(e);
         };
@@ -494,6 +496,11 @@ void OperationsRepository::openCase(const dto::DamagedCaseInput& in, uint64_t us
             }
         });
 
+        // 5b. Allow the quarantine intake for this transaction only (trigger in V008).
+        steps->push_back([](const Tx& tx, Next next, ErrorCb failCb) {
+            execIn(tx, "SET @allow_quarantine_intake = 1", failCb, [next](const Result&) { next(); });
+        });
+
         // 6. Put it in the quarantine room.
         steps->push_back([st](const Tx& tx, Next next, ErrorCb failCb) {
             execIn(tx,
@@ -501,6 +508,11 @@ void OperationsRepository::openCase(const dto::DamagedCaseInput& in, uint64_t us
                    "ON DUPLICATE KEY UPDATE quantity_kg = quantity_kg + VALUES(quantity_kg)",
                    failCb, [next](const Result&) { next(); }, st->in.lotId, st->in.quarantineRoomId,
                    kgText(st->in.grams));
+        });
+
+        // 6b. Close the intake flag again.
+        steps->push_back([](const Tx& tx, Next next, ErrorCb failCb) {
+            execIn(tx, "SET @allow_quarantine_intake = NULL", failCb, [next](const Result&) { next(); });
         });
 
         // 7. Ledger entry.
@@ -622,5 +634,48 @@ void OperationsRepository::disposition(uint64_t caseId, const dto::DispositionIn
             ExitRepository::create(ex, userId, onOk, onErr);
         },
         [onErr](const DrogonDbException& e) { onErr(makeRepoError(e)); }, caseId);
+}
+// ---------------------------------------------------------------- quarantine status
+
+void OperationsRepository::setQuarantine(uint64_t roomId, bool isQuarantine, std::function<void(Json::Value)> onOk,
+                                         ErrorCb onErr)
+{
+    auto db = dbClient();
+    if (!db)
+    {
+        onErr(noDbError());
+        return;
+    }
+    const std::string label = "Cold room #" + std::to_string(roomId);
+    db->execSqlAsync(
+        "SELECT id FROM cold_rooms WHERE id = ?",
+        [db, roomId, isQuarantine, label, onOk, onErr](const Result& found) {
+            if (found.empty())
+            {
+                onErr(businessError(label + " not found"));
+                return;
+            }
+            db->execSqlAsync(
+                "SELECT COUNT(*) AS c FROM stock_allocations WHERE room_id = ?",
+                [db, roomId, isQuarantine, label, onOk, onErr](const Result& cnt) {
+                    if (cnt[0]["c"].as<int64_t>() > 0)
+                    {
+                        onErr(businessError(label + " still holds stock: empty it before changing its quarantine status"));
+                        return;
+                    }
+                    db->execSqlAsync(
+                        "UPDATE cold_rooms SET is_quarantine = ? WHERE id = ?",
+                        [roomId, isQuarantine, onOk](const Result&) {
+                            Json::Value j;
+                            j["id"] = static_cast<Json::UInt64>(roomId);
+                            j["is_quarantine"] = isQuarantine;
+                            onOk(j);
+                        },
+                        [onErr](const DrogonDbException& e) { onErr(makeRepoError(e)); },
+                        static_cast<int>(isQuarantine ? 1 : 0), roomId);
+                },
+                [onErr](const DrogonDbException& e) { onErr(makeRepoError(e)); }, roomId);
+        },
+        [onErr](const DrogonDbException& e) { onErr(makeRepoError(e)); }, roomId);
 }
 }  // namespace repositories

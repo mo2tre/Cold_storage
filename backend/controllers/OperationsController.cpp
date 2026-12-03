@@ -150,5 +150,25 @@ void registerOperationsRoutes()
                 cb);
         },
         {drogon::Post});
+
+    // Quarantine status of a room: PUT (rooms.write). The room must hold no stock.
+    drogon::app().registerHandler(
+        "/api/v1/cold-rooms/{id}/quarantine",
+        [](const drogon::HttpRequestPtr& req, Callback&& callback, std::string id) {
+            Callback cb = std::move(callback);
+            uint64_t roomId = 0;
+            if (!services::common::parseId(id, roomId))
+            {
+                cb(api::badRequest("Cold room id must be a positive integer"));
+                return;
+            }
+            services::AuthService::authorize(
+                req, "rooms.write",
+                [req, cb, roomId](const services::AuthUser&) {
+                    services::OperationsService::setQuarantine(roomId, req, cb);
+                },
+                cb);
+        },
+        {drogon::Put});
 }
 }  // namespace controllers

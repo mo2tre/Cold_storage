@@ -32,7 +32,7 @@ Check "login" ($null -ne $login.data.token)
 $farmer  = (Invoke-RestMethod -Uri "$base/farmers?page_size=100" -Headers $h).data.items | Where-Object { $_.is_active } | Select-Object -First 1
 $product = (Invoke-RestMethod -Uri "$base/products?page_size=100" -Headers $h).data.items | Where-Object { $_.is_active } | Select-Object -First 1
 $src = (Invoke-RestMethod -Uri "$base/cold-rooms?page_size=100" -Headers $h).data.items |
-    Where-Object { $_.is_active -and $_.id -ne $QuarantineRoomId } | Select-Object -First 1
+    Where-Object { $_.is_active -and -not $_.is_quarantine -and $_.id -ne $QuarantineRoomId } | Select-Object -First 1
 if (-not $farmer -or -not $product -or -not $src)
 {
     Write-Host "Need 1 active farmer, 1 active product, 1 active source room (other than the quarantine room)." -ForegroundColor Red
@@ -98,6 +98,23 @@ $err = ErrorText { Invoke-RestMethod -Method Post -Uri "$base/damaged-stock-case
     -Body (@{ source_room_id = $a; quarantine_room_id = $q; lot_id = $lot; quantity_kg = 1;
               reason = "x"; spoiled_day = $today } | ConvertTo-Json) }
 Check "second open case for the same lot: refused" ($err -like "*already has an open*")
+
+# 4b) Quarantine guard: transfers and entries cannot put stock into the quarantine room.
+$trQ = @{ from_room_id = $a; to_room_id = $q; lines = @(@{ lot_id = $lot; quantity_kg = 1 }) } | ConvertTo-Json -Depth 6
+$err = ErrorText { Invoke-RestMethod -Method Post -Uri "$base/transfers" -Headers $h -ContentType "application/json" -Body $trQ }
+Check "transfer into quarantine room: refused" ($err -like "*is a quarantine room*")
+
+# Link the product to the quarantine room so the entry is refused by the database guard, not by the product check.
+Invoke-RestMethod -Method Put -Uri "$base/cold-rooms/$q/products" -Headers $h -ContentType "application/json" `
+    -Body ('{"product_ids":[' + $p + ']}') | Out-Null
+$entryQ = @{ farmer_id = $f; lines = @(@{ product_id = $p; net_weight_kg = 1;
+    allocations = @(@{ room_id = $q; quantity_kg = 1 }) }) } | ConvertTo-Json -Depth 6
+$err = ErrorText { Invoke-RestMethod -Method Post -Uri "$base/entries" -Headers $h -ContentType "application/json" -Body $entryQ }
+Check "entry into quarantine room: refused by database guard" ($err -ne "")
+
+# 4c) A room that holds stock cannot change its quarantine status.
+$err = ErrorText { Invoke-RestMethod -Method Put -Uri "$base/cold-rooms/$q/quarantine" -Headers $h -ContentType "application/json" -Body '{"is_quarantine":false}' }
+Check "quarantine status change on a room with stock: refused" ($err -like "*still holds stock*")
 
 # 5) Quarantined goods cannot be exited from the source room (only 15 kg left there).
 $tooMuch = @{ room_id = $a; farmer_id = $f; lines = @(@{ lot_id = $lot; quantity_kg = 16 });

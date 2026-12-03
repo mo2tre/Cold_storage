@@ -50,3 +50,12 @@ invoice and invoice line created, the case is closed in the same transaction. Th
 
 Refusals: 422 `VALIDATION_ERROR` with a readable message (e.g. "is not a quarantine room", "already closed",
 "Full payment of X TND is required before release").
+
+## Quarantine status and guard (V008)
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| PUT | `/cold-rooms/{id}/quarantine` | rooms.write | body `{"is_quarantine": true\|false}`; refused while the room holds stock |
+
+Stock enters a quarantine room only through a damaged-stock case. Transfers into it are refused with a clear message.
+Entries and any other insert into `stock_allocations` are refused by a database trigger (the API returns an internal
+error for entries until the entries repository gets the same check).
