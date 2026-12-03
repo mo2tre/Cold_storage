@@ -19,9 +19,6 @@
 | 13 | `stock_movements` is append-only (triggers block UPDATE and DELETE) | Traceability (plan section 5): corrections are new movements, not edits. |
 | 14 | Entry reference `BE-YYYY-NNNNNN` is built from the entry id after insert, in the same transaction | No separate counter table; unique and monotonic. |
 | 15 | Transfers have no header table yet: each move is a `transfer_out` and a `transfer_in` movement pair | Simple for now. Add a `transfers` table with a reference when reports or invoices need to group moves. |
-| 16 | Exits lower `stock_lots.remaining_kg` and the room allocation together | Invariant: the sum of a lot's allocations equals its `remaining_kg`. Transfers move stock and leave `remaining_kg` unchanged. |
-| 17 | Billing rates are history rows: a price change inserts a new row with effective_from = now | Past invoices keep the rate that applied on each day. Rates are never edited. |
-| 18 | A farmer-specific rate overrides the product default | Discounts for one farmer do not change the price list of the product. |
 
 Open points from the plan still to confirm: billing rate/currency/rounding, partial-payment policy, quarantine
 room vs. marked zone, full list of roles/permissions.
