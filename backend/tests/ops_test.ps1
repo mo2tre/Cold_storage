@@ -110,7 +110,7 @@ Invoke-RestMethod -Method Put -Uri "$base/cold-rooms/$q/products" -Headers $h -C
 $entryQ = @{ farmer_id = $f; lines = @(@{ product_id = $p; net_weight_kg = 1;
     allocations = @(@{ room_id = $q; quantity_kg = 1 }) }) } | ConvertTo-Json -Depth 6
 $err = ErrorText { Invoke-RestMethod -Method Post -Uri "$base/entries" -Headers $h -ContentType "application/json" -Body $entryQ }
-Check "entry into quarantine room: refused by database guard" ($err -ne "")
+Check "entry into quarantine room: refused" ($err -like "*is a quarantine room*")
 
 # 4c) A room that holds stock cannot change its quarantine status.
 $err = ErrorText { Invoke-RestMethod -Method Put -Uri "$base/cold-rooms/$q/quarantine" -Headers $h -ContentType "application/json" -Body '{"is_quarantine":false}' }
