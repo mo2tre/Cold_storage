@@ -200,19 +200,30 @@ Moves part or all of an existing lot from one room to another, in one transactio
 Each move writes a `transfer_out` and a `transfer_in` row in the stock movement ledger.
 The lot id is listed in `stock_lots` (no endpoint for it yet).
 
-## Exits (goods leaving a cold room)
+## Exits (goods leaving a cold room, with invoice and full payment)
 
-Permission: `exits.write`.
+Permission: `exits.write`. One exit = one farmer, one room. Full payment is required before release.
 
 ### POST /exits
 ```json
-{ "room_id": 1, "lines": [ { "lot_id": 5, "quantity_kg": 50 } ] }
+{ "room_id": 1, "farmer_id": 1,
+  "lines": [ { "lot_id": 5, "quantity_kg": 50 } ],
+  "payment": { "amount": 100, "method": "cash", "reference": "optional" } }
 ```
-Takes quantities of lots out of a cold room, in one transaction.
-- The lot must be stored in `room_id` with at least that quantity.
-- The lot's `remaining_kg` goes down by the same amount. Each line writes an `exit` movement.
-- `201` -> summary: `room_id`, `lines[]` with `lot_id`, `product_id`, `quantity_kg`.
-- Business errors are `422 VALIDATION_ERROR`, e.g. `Lot #5 has 20.000 kg in cold room #1, 50.000 kg requested`.
+In one transaction: checks the stock and the farmer, computes the invoice, requires the payment to equal the total,
+then writes the exit, the stock movements, the invoice, its lines and the payment.
+
+Billing per line: `quantity_kg x rate_per_kg_per_day x billable_days`, rounded to the millime.
+- `billable_days` = calendar days in Tunisia time (UTC+1), entry day and exit day both counted.
+- The rate is the farmer's own rate for the product if it exists, otherwise the product default (see /billing/rates).
+
+`201` -> `exit` (id, farmer_id, room_id) and `invoice` (id, total_amount, currency, lines[] with entry_date, exit_date,
+billable_days, rate, amount; payment).
+
+Business errors are `422 VALIDATION_ERROR`, e.g.:
+- `Full payment of 100.000 TND is required before release (received 90.000)`
+- `No billing rate set for product #3`
+- `Lot #5 does not belong to farmer #1`
 
 ## Billing rates (price per kg per day)
 

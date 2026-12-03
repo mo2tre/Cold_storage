@@ -12,8 +12,8 @@ namespace repositories
 class ExitRepository
 {
   public:
-    // Takes stock OUT of a cold room (goods leaving the facility) in ONE transaction.
-    // Lot remaining_kg goes down; the movement is recorded as 'exit'.
+    // One transaction: checks stock and rates, computes the invoice, requires the full payment,
+    // then writes the exit, stock movements, invoice, invoice lines and payment. Any failure rolls all back.
     static void create(const dto::ExitInput& in, uint64_t userId, std::function<void(Json::Value)> onOk,
                        ErrorCb onErr);
 };
