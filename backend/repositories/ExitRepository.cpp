@@ -1,11 +1,12 @@
 #include "repositories/ExitRepository.h"
-#include <functional>
-#include <set>
+
 #include <drogon/drogon.h>
 #include <drogon/orm/DbClient.h>
 
 #include <cmath>
+#include <functional>
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <vector>
@@ -155,15 +156,69 @@ void ExitRepository::create(const dto::ExitInput& in, uint64_t userId, std::func
                    farmerId);
         });
 
+        // 1b. Damaged-stock case: open, in this quarantine room, same farmer, same lot, released in full.
+        steps->push_back([st, roomId](const Tx& tx, Next next, ErrorCb failCb) {
+            if (st->input.damagedCaseId == 0)
+            {
+                next();
+                return;
+            }
+            const std::string caseLabel = "Damaged-stock case #" + std::to_string(st->input.damagedCaseId);
+            execIn(tx,
+                   "SELECT lot_id, farmer_id, quantity_kg, quarantine_room_id, status FROM damaged_stock_cases "
+                   "WHERE id = ? FOR UPDATE",
+                   failCb,
+                   [st, next, failCb, roomId, caseLabel](const Result& r) {
+                       if (r.empty())
+                       {
+                           failCb(businessError(caseLabel + " not found"));
+                           return;
+                       }
+                       const auto& row = r[0];
+                       if (row["status"].as<std::string>() != "open")
+                       {
+                           failCb(businessError(caseLabel + " is already closed"));
+                           return;
+                       }
+                       if (row["quarantine_room_id"].as<uint64_t>() != roomId)
+                       {
+                           failCb(businessError(caseLabel + " is not stored in cold room #" + std::to_string(roomId)));
+                           return;
+                       }
+                       if (st->input.lines.size() != 1 ||
+                           st->input.lines[0].lotId != row["lot_id"].as<uint64_t>())
+                       {
+                           failCb(businessError(caseLabel + " must be released as one line: its own lot"));
+                           return;
+                       }
+                       if (st->input.lines[0].grams != kgToGrams(row["quantity_kg"].as<std::string>()))
+                       {
+                           failCb(businessError(caseLabel + " must be released in full"));
+                           return;
+                       }
+                       if (row["farmer_id"].as<uint64_t>() != st->input.farmerId)
+                       {
+                           failCb(businessError(caseLabel + " does not belong to farmer #" +
+                                                std::to_string(st->input.farmerId)));
+                           return;
+                       }
+                       next();
+                   },
+                   st->input.damagedCaseId);
+        });
+
         // 2. Locking read of the stock in this room; checks: lot present, quantity, same farmer.
         steps->push_back([st, roomId](const Tx& tx, Next next, ErrorCb failCb) {
             execIn(tx,
                    "SELECT a.lot_id, a.quantity_kg, l.product_id, l.farmer_id, "
                    "DATE(DATE_ADD(l.entry_at, INTERVAL 1 HOUR)) AS entry_day, "
                    "DATE(DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)) AS exit_day, "
-                   "DATEDIFF(DATE(DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)), "
+                   "DATEDIFF(LEAST(DATE(DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)), "
+                   "COALESCE(c.spoiled_day, DATE(DATE_ADD(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)))), "
                    "DATE(DATE_ADD(l.entry_at, INTERVAL 1 HOUR))) + 1 AS billable_days "
                    "FROM stock_allocations a JOIN stock_lots l ON l.id = a.lot_id "
+                   "LEFT JOIN damaged_stock_cases c ON c.lot_id = a.lot_id "
+                   "AND c.quarantine_room_id = a.room_id AND c.status = 'open' "
                    "WHERE a.room_id = ? FOR UPDATE",
                    failCb,
                    [st, next, failCb](const Result& r) {
@@ -268,9 +323,9 @@ void ExitRepository::create(const dto::ExitInput& in, uint64_t userId, std::func
                            }
 
                            st->rateMilli[i] = rate;
-                                  const long double raw = static_cast<long double>(st->input.lines[i].grams) *
-                                        static_cast<long double>(rate) *
-                                        static_cast<long double>(x.days) / 1000.0L;
+                           const long double raw = static_cast<long double>(st->input.lines[i].grams) *
+                                                   static_cast<long double>(rate) *
+                                                   static_cast<long double>(x.days) / 1000.0L;
                            st->amountMilli[i] = static_cast<int64_t>(std::llroundl(raw));
                            total += st->amountMilli[i];
                        }
@@ -367,6 +422,20 @@ void ExitRepository::create(const dto::ExitInput& in, uint64_t userId, std::func
                    "VALUES (?, ?, ?, NULLIF(?, ''), UTC_TIMESTAMP(3), ?)",
                    failCb, [next](const Result&) { next(); }, st->invoiceId, kgText(st->input.payment.milli),
                    st->input.payment.method, st->input.payment.reference, st->userId);
+        });
+
+        // 8b. Close the damaged-stock case if this exit releases one.
+        steps->push_back([st](const Tx& tx, Next next, ErrorCb failCb) {
+            if (st->input.damagedCaseId == 0)
+            {
+                next();
+                return;
+            }
+            execIn(tx,
+                   "UPDATE damaged_stock_cases SET status = 'closed', decision = ?, decision_note = NULLIF(?, ''), "
+                   "exit_id = ?, closed_at = UTC_TIMESTAMP(3), closed_by = ? WHERE id = ?",
+                   failCb, [next](const Result&) { next(); }, st->input.decision, st->input.decisionNote,
+                   st->exitId, st->userId, st->input.damagedCaseId);
         });
 
         // 9. Commit and answer.

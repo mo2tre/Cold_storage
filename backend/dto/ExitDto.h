@@ -27,6 +27,10 @@ struct ExitInput
     uint64_t farmerId = 0;
     std::vector<ExitLineInput> lines;
     PaymentInput payment;  // full payment is required before release
+    // Set only when this exit releases a damaged-stock case from its quarantine room (filled by the server).
+    uint64_t damagedCaseId = 0;
+    std::string decision;      // destruction | collection | return | other
+    std::string decisionNote;
 };
 
 // Returns an array of {field, message}; empty means valid.

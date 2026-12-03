@@ -9,6 +9,7 @@
 #include "controllers/TransferController.h"
 #include "controllers/ExitController.h"
 #include "controllers/BillingRateController.h"
+#include "controllers/OperationsController.h"
 #include "controllers/FarmerController.h"
 #include "controllers/HealthController.h"
 #include "controllers/ProductController.h"
@@ -59,6 +60,7 @@ int main(int argc, char* argv[])
     controllers::registerTransferRoutes();
     controllers::registerExitRoutes();
     controllers::registerBillingRateRoutes();
+    controllers::registerOperationsRoutes();
 
     drogon::app().loadConfigFile(configPath);
     drogon::app().run();
