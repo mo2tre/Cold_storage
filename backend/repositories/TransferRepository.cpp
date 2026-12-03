@@ -1,4 +1,4 @@
-#include "repositories/TransferRepository.h"
+﻿#include "repositories/TransferRepository.h"
 
 #include <drogon/drogon.h>
 #include <drogon/orm/DbClient.h>
@@ -96,18 +96,13 @@ void TransferRepository::create(const dto::TransferInput& in, uint64_t userId, s
 
         // 1. Lock both rooms and check they exist and are active.
         steps->push_back([st, roomCsv](const Tx& tx, Next next, ErrorCb failCb) {
-            execIn(tx, "SELECT id, is_active, is_quarantine, capacity_kg FROM cold_rooms WHERE FIND_IN_SET(id, ?) ORDER BY id FOR UPDATE",
+            execIn(tx, "SELECT id, is_active, capacity_kg FROM cold_rooms WHERE FIND_IN_SET(id, ?) ORDER BY id FOR UPDATE",
                    failCb,
                    [st, next, failCb](const drogon::orm::Result& r) {
                        std::map<uint64_t, std::pair<bool, int64_t>> found;
-                       std::set<uint64_t> quarantine;
                        for (const auto& row : r)
-                       {
                            found[row["id"].as<uint64_t>()] = {row["is_active"].as<int>() != 0,
                                                               kgToGrams(row["capacity_kg"].as<std::string>())};
-                           if (row["is_quarantine"].as<int>() != 0)
-                               quarantine.insert(row["id"].as<uint64_t>());
-                       }
                        for (uint64_t rid : {st->input.fromRoomId, st->input.toRoomId})
                        {
                            const std::string label = "Cold room #" + std::to_string(rid);
@@ -122,12 +117,6 @@ void TransferRepository::create(const dto::TransferInput& in, uint64_t userId, s
                                failCb(businessError(label + " is inactive"));
                                return;
                            }
-                       }
-                       if (quarantine.count(st->input.toRoomId) > 0)
-                       {
-                           failCb(businessError("Cold room #" + std::to_string(st->input.toRoomId) +
-                                                " is a quarantine room: damaged goods only enter it through a damaged-stock case"));
-                           return;
                        }
                        st->toCapacityG = found[st->input.toRoomId].second;
                        next();
