@@ -14,7 +14,7 @@ using drogon::orm::Row;
 
 constexpr const char* kColumns =
     "id, code, name, capacity_kg, min_temp_c, max_temp_c, min_humidity_pct, max_humidity_pct, is_active, "
-    "created_at, updated_at";
+    "is_quarantine, created_at, updated_at";
 
 const char* kWhere = " WHERE (? = '' OR name LIKE ? OR code LIKE ?) AND (? < 0 OR is_active = ?)";
 
@@ -30,6 +30,7 @@ Json::Value rowToJson(const Row& row)
     j["min_humidity_pct"] = decimalOrNull(row, "min_humidity_pct");
     j["max_humidity_pct"] = decimalOrNull(row, "max_humidity_pct");
     j["is_active"] = row["is_active"].as<int>() != 0;
+    j["is_quarantine"] = row["is_quarantine"].as<int>() != 0;
     j["created_at"] = isoUtc(row["created_at"].as<std::string>());
     j["updated_at"] = isoUtc(row["updated_at"].as<std::string>());
     return j;
