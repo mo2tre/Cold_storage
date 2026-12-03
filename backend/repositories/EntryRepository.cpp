@@ -35,7 +35,6 @@ struct RoomInfo
 {
     bool active = false;
     int64_t capacityG = 0;
-    bool quarantine = false;
 };
 
 // Everything one receiving transaction needs; filled step by step.
@@ -182,7 +181,6 @@ void EntryRepository::findById(uint64_t id, std::function<void(std::optional<Jso
                             {
                                 Json::Value j;
                                 j["product_id"] = static_cast<Json::UInt64>(ln["product_id"].as<uint64_t>());
-                                j["lot_id"] = static_cast<Json::UInt64>(ln["lot_id"].as<uint64_t>());
                                 j["product_name"] = ln["product_name"].as<std::string>();
                                 j["net_weight_kg"] = decimalOrNull(ln, "net_weight_kg");
                                 const uint64_t lotId = ln["lot_id"].as<uint64_t>();
@@ -291,14 +289,13 @@ void EntryRepository::create(const dto::EntryInput& in, uint64_t userId, std::fu
 
         steps->push_back([st, roomCsv](const Tx& tx, Next next, ErrorCb failCb) {
             execIn(tx,
-                   "SELECT id, is_active, is_quarantine, capacity_kg FROM cold_rooms WHERE FIND_IN_SET(id, ?) ORDER BY id FOR UPDATE",
+                   "SELECT id, is_active, capacity_kg FROM cold_rooms WHERE FIND_IN_SET(id, ?) ORDER BY id FOR UPDATE",
                    failCb,
                    [st, next, failCb](const Result& r) {
                        for (const auto& row : r)
                            st->rooms[row["id"].as<uint64_t>()] = RoomInfo{
                                row["is_active"].as<int>() != 0,
-                               kgToGrams(row["capacity_kg"].as<std::string>()),
-                               row["is_quarantine"].as<int>() != 0};
+                               kgToGrams(row["capacity_kg"].as<std::string>())};
                        for (const auto& kv : st->incoming)
                        {
                            const std::string label = "Cold room #" + std::to_string(kv.first);
@@ -311,11 +308,6 @@ void EntryRepository::create(const dto::EntryInput& in, uint64_t userId, std::fu
                            if (!it->second.active)
                            {
                                failCb(businessError(label + " is inactive"));
-                               return;
-                           }
-                           if (it->second.quarantine)
-                           {
-                               failCb(businessError(label + " is a quarantine room: damaged goods only enter it through a damaged-stock case"));
                                return;
                            }
                        }
