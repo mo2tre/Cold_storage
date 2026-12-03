@@ -20,6 +20,7 @@ add_executable(cold_storage_backend
     controllers/ExitController.cpp
     controllers/BillingRateController.cpp
     controllers/OperationsController.cpp
+    controllers/ReportsController.cpp
     services/FarmerService.cpp
     services/AuthService.cpp
     services/ProductService.cpp
@@ -29,6 +30,7 @@ add_executable(cold_storage_backend
     services/ExitService.cpp
     services/BillingRateService.cpp
     services/OperationsService.cpp
+    services/ReportsService.cpp
     repositories/FarmerRepository.cpp
     repositories/AuthRepository.cpp
     repositories/ProductRepository.cpp
@@ -38,6 +40,7 @@ add_executable(cold_storage_backend
     repositories/ExitRepository.cpp
     repositories/BillingRateRepository.cpp
     repositories/OperationsRepository.cpp
+    repositories/ReportsRepository.cpp
     dto/FarmerDto.cpp
     dto/AuthDto.cpp
     dto/ProductDto.cpp
